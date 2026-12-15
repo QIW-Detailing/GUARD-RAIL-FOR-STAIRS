@@ -1,0 +1,881 @@
+/* ============================================================
+   QIW Rail Builder 2.0 - Job & Multi-Rail Package Manager UI
+   ============================================================ */
+
+/* Viewport layout upgrade so Top Project Bar stacks cleanly above CAD canvas */
+.viewport.rb2-viewport {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+}
+
+.rb2-viewport-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+}
+
+/* v2.0 Brand Pill */
+.logo span.v2-badge {
+    background: linear-gradient(135deg, #00d4ff 0%, #3fc8bb 50%, #ffaa00 100%);
+    color: #091016;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    box-shadow: 0 0 12px rgba(0, 212, 255, 0.35);
+}
+
+/* Top Workspace Job & Package Bar */
+.rb2-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    background: linear-gradient(180deg, #1b2028 0%, #151920 100%);
+    border-bottom: 1px solid var(--border-color);
+    min-height: 48px;
+    z-index: 40;
+    flex-shrink: 0;
+}
+
+.rb2-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+
+.rb2-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.rb2-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.rb2-pill-btn:hover {
+    border-color: var(--accent-primary);
+    color: #fff;
+    background: rgba(0, 212, 255, 0.09);
+}
+
+.rb2-pill-btn.primary {
+    background: rgba(0, 212, 255, 0.14);
+    border-color: rgba(0, 212, 255, 0.55);
+    color: var(--accent-primary);
+}
+
+.rb2-pill-btn.primary:hover {
+    background: rgba(0, 212, 255, 0.24);
+}
+
+.rb2-pill-btn .count-chip {
+    background: rgba(0, 212, 255, 0.2);
+    color: var(--accent-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.rb2-job-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: pointer;
+    max-width: 260px;
+    transition: border-color 0.18s ease;
+}
+
+.rb2-job-crumb:hover {
+    border-color: var(--accent-secondary);
+}
+
+.rb2-job-crumb .job-no {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--accent-secondary);
+    flex-shrink: 0;
+}
+
+.rb2-job-crumb .job-name {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rb2-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--border-color);
+    flex-shrink: 0;
+}
+
+/* Package Tabs Strip */
+.rb2-pkg-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    min-width: 0;
+    flex: 1;
+    padding: 2px 0;
+}
+
+.rb2-pkg-strip::-webkit-scrollbar {
+    height: 4px;
+}
+
+.rb2-pkg-strip::-webkit-scrollbar-thumb {
+    background: #363e49;
+    border-radius: 4px;
+}
+
+.rb2-pkg-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-dim);
+    font-size: 0.76rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+}
+
+.rb2-pkg-tab:hover {
+    color: var(--text-main);
+    border-color: rgba(0, 212, 255, 0.4);
+}
+
+.rb2-pkg-tab.active {
+    background: rgba(0, 212, 255, 0.14);
+    border-color: var(--accent-primary);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.18);
+}
+
+.rb2-pkg-tab .fab-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent-primary);
+    font-weight: 700;
+}
+
+.rb2-pkg-tab .set-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-dim);
+    padding: 1px 5px;
+    border-radius: 999px;
+}
+
+.rb2-pkg-tab.active .set-badge {
+    background: rgba(0, 212, 255, 0.25);
+    color: #dff9ff;
+}
+
+.rb2-pkg-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 1px dashed rgba(0, 212, 255, 0.45);
+    background: transparent;
+    color: var(--accent-primary);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+}
+
+.rb2-pkg-add-btn:hover {
+    background: rgba(0, 212, 255, 0.12);
+    border-style: solid;
+}
+
+/* Save & Cloud Status Badges */
+.rb2-save-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.rb2-save-pill:hover {
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
+.rb2-save-pill .dot-sm {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+}
+
+.rb2-save-pill.status-dirty .dot-sm,
+.rb2-save-pill.status-saving .dot-sm {
+    background: #f59e0b;
+}
+
+.rb2-save-pill.status-error .dot-sm {
+    background: #ef4444;
+}
+
+.rb2-cloud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.rb2-cloud-pill.connected {
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.08);
+}
+
+.rb2-cloud-pill:hover {
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
+/* ============================================================
+   Job & Multi-Rail Package Manager Modal
+   ============================================================ */
+.rb2-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 10, 14, 0.76);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2500;
+    padding: 20px;
+    animation: fadeIn 0.18s ease;
+}
+
+.rb2-modal-shell {
+    width: min(1160px, 96vw);
+    height: min(820px, 90vh);
+    background: #181c22;
+    border: 1px solid #323946;
+    border-radius: 14px;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.rb2-modal-shell.compact {
+    width: min(640px, 94vw);
+    height: auto;
+    max-height: 88vh;
+}
+
+.rb2-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    background: #1e232b;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.rb2-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.rb2-modal-title i {
+    color: var(--accent-primary);
+}
+
+.rb2-modal-close {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-dim);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+}
+
+.rb2-modal-close:hover {
+    border-color: #ef4444;
+    color: #fca5a5;
+}
+
+.rb2-manager-body {
+    display: grid;
+    grid-template-columns: 310px 1fr;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Left Jobs Column */
+.rb2-jobs-pane {
+    border-right: 1px solid var(--border-color);
+    background: #15181e;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.rb2-jobs-toolbar {
+    padding: 14px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.rb2-search-input {
+    width: 100%;
+    background: #0f1217;
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    padding: 8px 11px;
+    color: #fff;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+.rb2-search-input:focus {
+    border-color: var(--accent-primary);
+}
+
+.rb2-jobs-btn-row {
+    display: flex;
+    gap: 8px;
+}
+
+.rb2-btn-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 7px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    transition: all 0.15s ease;
+}
+
+.rb2-btn-sm:hover {
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
+.rb2-btn-sm.primary {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #081016;
+}
+
+.rb2-btn-sm.primary:hover {
+    filter: brightness(1.08);
+    color: #081016;
+}
+
+.rb2-btn-sm.amber {
+    background: rgba(255, 170, 0, 0.14);
+    border-color: rgba(255, 170, 0, 0.45);
+    color: #ffbe3b;
+}
+
+.rb2-btn-sm.danger {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+}
+
+.rb2-btn-sm.danger:hover {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: #ef4444;
+}
+
+.rb2-jobs-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rb2-job-item {
+    padding: 11px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border-color);
+    background: #1c2028;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.rb2-job-item:hover {
+    border-color: rgba(0, 212, 255, 0.45);
+    background: #212630;
+}
+
+.rb2-job-item.selected {
+    border-color: var(--accent-primary);
+    background: rgba(0, 212, 255, 0.1);
+}
+
+.rb2-job-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.rb2-job-item-no {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent-secondary);
+}
+
+.rb2-job-item-name {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rb2-job-item-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--text-dim);
+}
+
+.rb2-jobs-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    gap: 8px;
+}
+
+/* Status Chips */
+.rb2-status-chip {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-dim);
+}
+
+.rb2-status-chip.status-fab,
+.rb2-status-chip.status-released,
+.rb2-status-chip.status-completed {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #86efac;
+}
+
+.rb2-status-chip.status-approval {
+    background: rgba(0, 212, 255, 0.14);
+    border-color: rgba(0, 212, 255, 0.45);
+    color: #7dd3fc;
+}
+
+.rb2-status-chip.status-revise,
+.rb2-status-chip.status-hold {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+}
+
+/* Right Job Details & Multi-Rail Packages Pane */
+.rb2-detail-pane {
+    overflow-y: auto;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.rb2-section-card {
+    background: #1e232b;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px 18px;
+}
+
+.rb2-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rb2-section-head h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rb2-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.rb2-form-grid.cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.rb2-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.rb2-field.span-2 {
+    grid-column: span 2;
+}
+
+.rb2-field.span-3 {
+    grid-column: span 3;
+}
+
+.rb2-field label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.rb2-field input,
+.rb2-field select,
+.rb2-field textarea {
+    background: #12151b;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 0.83rem;
+    font-family: inherit;
+    outline: none;
+}
+
+.rb2-field input:focus,
+.rb2-field select:focus,
+.rb2-field textarea:focus {
+    border-color: var(--accent-primary);
+}
+
+/* Packages Grid */
+.rb2-pkg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 12px;
+}
+
+.rb2-pkg-card {
+    background: #161a20;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.rb2-pkg-card:hover {
+    border-color: rgba(0, 212, 255, 0.5);
+}
+
+.rb2-pkg-card.active-pkg {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.25);
+    background: rgba(0, 212, 255, 0.05);
+}
+
+.rb2-pkg-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rb2-pkg-fab {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+}
+
+.rb2-pkg-name {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 2px;
+}
+
+.rb2-pkg-sub {
+    font-size: 0.74rem;
+    color: var(--text-dim);
+}
+
+.rb2-pkg-stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.73rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 7px 9px;
+    border-radius: 6px;
+}
+
+.rb2-pkg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+/* Quick Add Package Bar */
+.rb2-add-pkg-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 165px auto;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border-color);
+}
+
+.rb2-add-pkg-row input,
+.rb2-add-pkg-row select {
+    background: #12151b;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #fff;
+    font-size: 0.82rem;
+    outline: none;
+}
+
+/* Revisions List */
+.rb2-rev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 360px;
+    overflow-y: auto;
+    margin-top: 14px;
+}
+
+.rb2-rev-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 13px;
+    background: #14181f;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.rb2-rev-info {
+    min-width: 0;
+}
+
+.rb2-rev-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.rb2-rev-meta {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    margin-top: 2px;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Cloud Banner */
+.rb2-cloud-alert {
+    padding: 11px 13px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    margin-bottom: 14px;
+}
+
+.rb2-cloud-alert.info {
+    background: rgba(0, 212, 255, 0.08);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+    color: #bae6fd;
+}
+
+.rb2-cloud-alert.warn {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+}
+
+.rb2-cloud-alert.success {
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    color: #bbf7d0;
+}
+
+.rb2-cloud-alert.error {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    color: #fecaca;
+}
+
+/* Toast Notification */
+.rb2-toast {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    z-index: 4000;
+    background: #1d2430;
+    border: 1px solid var(--accent-primary);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    animation: slideUp 0.2s ease forwards;
+}
+
+.rb2-toast.error {
+    border-color: #ef4444;
+    color: #fecaca;
+}
+
+/* Ensure legacy Export Modal & all modals scroll cleanly on 900px / laptop screens */
+.modal {
+    padding: 16px;
+}
+
+.modal-content {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+@media (max-width: 1180px) {
+    .rb2-topbar {
+        flex-wrap: wrap;
+        padding: 8px 12px;
+        gap: 8px;
+    }
+    .rb2-topbar-left {
+        width: 100%;
+    }
+    .rb2-topbar-right {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 900px) {
+    .rb2-manager-body {
+        grid-template-columns: 1fr;
+    }
+    .rb2-jobs-pane {
+        max-height: 220px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .rb2-form-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .rb2-add-pkg-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
