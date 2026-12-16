@@ -1798,7 +1798,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const isSlopedMain = !!(activeSet.main && isSlopedRailStyle(activeSet.main.railStyle));
         
         let drawingNo = baseDwg + ".0";
-        let mainMark = baseDwg + (isSlopedMain ? "M1" : "FB");
+        let mainMark = baseDwg + (isSlopedMain ? "R1" : "FB");
         
         if (panelType === 'leftReturn') {
             drawingNo = baseDwg + ".2";
@@ -3911,7 +3911,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             <div style="grid-column: span 2; font-size: 0.72rem; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.05em;">Slope Configuration</div>
                             <div class="input-group" style="margin-bottom:0;">
                                 <label>Slope Angle (deg)</label>
-                                <input type="number" id="inp-slopeAngle" value="30" step="0.1" min="0" max="55">
+                                <input type="number" id="inp-slopeAngle" value="30" step="any" min="0" max="55">
                             </div>
                             <div class="input-group" style="margin-bottom:0;">
                                 <label>Rise / 12" Run (in)</label>
@@ -4282,7 +4282,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 slopeRiseInp.addEventListener('input', () => {
                     const rise = Math.max(0, Math.min(17.2, parseFloat(slopeRiseInp.value) || 0));
                     const deg = Math.atan(rise / 12.0) * 180.0 / Math.PI;
-                    slopeAngleInp.value = Math.round(deg * 10) / 10;
+                    slopeAngleInp.value = Math.round(deg * 100) / 100;
                     updateSlopedPresetRunHint();
                     saveCurrentInputsToActivePanel();
                     renderCurrentCAD();
@@ -6796,7 +6796,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const mainMarkCode = cleanDrawingNo + 'M1';
+        const mainMarkCode = cleanDrawingNo + 'R1';
         const dxfPieces = [];
 
         // Check if the current model has submodels
@@ -7374,7 +7374,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     panelType: 'main',
                     panelData: set.main,
                     originalDrawingNo: baseDwg + ".0",
-                    originalMainMark: baseDwg + (isSlopedRailStyle(style) ? "M1" : "FB"),
+                    originalMainMark: baseDwg + (isSlopedRailStyle(style) ? "R1" : "FB"),
                     quantity: setQty,
                     signature: getPanelSignature(set.main, style, 'main', setIdx),
                     sheetName: `${style === 'sloped_preset' ? 'Guard Rail' : 'Balcony'} ${String.fromCharCode(65 + setIdx)} Main Rail`
@@ -7651,7 +7651,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     const drawingNo = drawingNoInput.value.trim() || 'D-101';
                     const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                    mainMarkInput.value = cleanDrawingNo + 'M1';
+                    mainMarkInput.value = cleanDrawingNo + 'R1';
                 };
                 drawingNoInput.removeEventListener('input', updateMainMark);
                 if (shapeCategory.value !== 'rail_catalog') {
@@ -7884,7 +7884,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     panelType: 'main',
                     panelData: set.main,
                     originalDrawingNo: baseDwg + ".0",
-                    originalMainMark: baseDwg + (isSlopedRailStyle(style) ? "M1" : "FB"),
+                    originalMainMark: baseDwg + (isSlopedRailStyle(style) ? "R1" : "FB"),
                     quantity: setQty,
                     signature: getPanelSignature(set.main, style, 'main', setIdx)
                 });
@@ -9679,7 +9679,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const getPicketDimension = (type, size, customVal) => window.getPicketDimension(type, size, customVal);
 
             const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
-            const mainMarkCode = (cat === 'rail_catalog') ? mainMark.toUpperCase() : cleanDrawingNo + 'M1';
+            const mainMarkCode = (cat === 'rail_catalog') ? mainMark.toUpperCase() : cleanDrawingNo + 'R1';
             
             let charCode = 97; // 'a'
             let mainMarkAssigned = false;
@@ -10133,7 +10133,7 @@ document.addEventListener('DOMContentLoaded', () => {
                      const isUpRight = (sm.dirSign > 0);
                      const xLow = isUpRight ? 0 : vals.length;
                      const xHigh = isUpRight ? vals.length : 0;
-                     const angleStr = (Math.round(sm.absDeg * 10) / 10).toString();
+                     const angleStr = (Math.round(sm.absDeg * 10000) / 10000).toString();
 
                      const bpc_dim = vals.basePlateConfig || {};
                      const isWall_dim = (vals.includeBasePlates === 'yes' && bpc_dim.connectionType === 'wall_mount');
@@ -14813,7 +14813,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 // Unified piece mark assignment
                 const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                const mainMarkCode = cleanDrawingNo + 'M1';
+                const mainMarkCode = cleanDrawingNo + 'R1';
                 
                 let charCode = 97; // 'a'
                 let mainMarkAssigned = false;
@@ -15638,7 +15638,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Unified piece mark assignment
                 const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                const mainMarkCode = cleanDrawingNo + 'M1';
+                const mainMarkCode = cleanDrawingNo + 'R1';
                 
                 let charCode = 97; // 'a'
                 let mainMarkAssigned = false;
@@ -17431,7 +17431,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const drawingNo = document.getElementById('exp-drawingNo')?.value || 'D-101';
             const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
             const activeDwgNo = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().drawingNo : cleanDrawingNo;
-            const mainMarkCode = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().mainMark : (cleanDrawingNo + 'M1');
+            const mainMarkCode = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().mainMark : (cleanDrawingNo + 'R1');
             
             let charCode = 97; // 'a'
             let mainMarkAssigned = false;
@@ -20276,7 +20276,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const drawingNo = document.getElementById('exp-drawingNo')?.value || 'D-101';
         const cleanDrawingNo = drawingNo.toUpperCase().replace(/[^A-Z0-9]/g, '');
         const activeDwgNo = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().drawingNo : cleanDrawingNo;
-        const mainMarkCode = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().mainMark : (cleanDrawingNo + 'M1');
+        const mainMarkCode = (cat === 'rail_catalog') ? getActiveBalconyDwgAndMark().mainMark : (cleanDrawingNo + 'R1');
         
         let charCode = 97; // 'a'
         let mainMarkAssigned = false;
