@@ -8260,10 +8260,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     gradeCol, // Grade
                     finishCol, // Finish
                     remarkCol, // Remark
-                    categoryCol, // Category
-                    subCategoryCol, // Sub-Category
+                    "", // Category (kept empty)
+                    "", // Sub-Category (kept empty)
                     "", // Sequence
-                    "", // Lot #
+                    (fabNo || '').toString().trim().toUpperCase(), // Lot # (Fab Number from PDF)
                     ""  // Sequence Qty
                 ]);
             });
@@ -16732,10 +16732,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         gradeCol, // Grade
                         finishCol, // Finish
                         remarkCol, // Remark
-                        categoryCol, // Category
-                        subCategoryCol, // Sub-Category
+                        "", // Category (kept empty)
+                        "", // Sub-Category (kept empty)
                         "", // Sequence
-                        "", // Lot #
+                        (fabNo || '').toString().trim().toUpperCase(), // Lot # (Fab Number from PDF)
                         ""  // Sequence Qty
                     ]);
                 });
