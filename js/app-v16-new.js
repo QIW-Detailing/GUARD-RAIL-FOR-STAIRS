@@ -8452,8 +8452,55 @@ document.addEventListener('DOMContentLoaded', () => {
         const summaryPdfData = summaryDoc.output('arraybuffer');
         zip.file("Summary_Report.pdf", summaryPdfData);
 
-        // Generate Parts Excel inside ZIP
-        const partsList = balconyWizardState.customParts || [];
+        // Generate Parts Excel inside ZIP (auto-calculate 4 concrete screws per post: corner, mid, and loose posts)
+        let totalExportedPosts = 0;
+        Object.keys(groupsBySignature).forEach(sig => {
+            const group = groupsBySignature[sig];
+            const master = group[0];
+            const rawBom = master.bomItems || [];
+            let sheetPosts = 0;
+            rawBom.forEach(item => {
+                const remUp = (item.remark || '').toUpperCase();
+                if (remUp.includes('POST')) {
+                    const q = typeof item.qty === 'number' ? item.qty : (parseInt(item.qty) || 0);
+                    sheetPosts += q;
+                }
+            });
+            if (sheetPosts === 0 && master && master.panelData) {
+                const gQty = master.groupTotalQty || group.reduce((s, it) => s + (it.quantity || 1), 0) || 1;
+                if (master.panelType && master.panelType.startsWith('loose')) {
+                    sheetPosts = gQty;
+                } else {
+                    const pd = master.panelData;
+                    const pStyle = pd.railStyle || 'sloped_preset';
+                    const resolvedP = getResolvedPanelProperties(pd, pStyle);
+                    const pW = resolvedP ? resolvedP.postW : 1.5;
+                    const lp = (pd.leftPost === 'yes') ? 1 : 0;
+                    const rp = (pd.rightPost === 'yes') ? 1 : 0;
+                    const rawLen = parseFloat(pd.length) || 120;
+                    let origLen = rawLen;
+                    if (pStyle === 'sloped_preset') {
+                        const degP = Math.max(0, Math.min(55, Math.abs(parseFloat(pd.slopeAngle !== undefined ? pd.slopeAngle : 30.0) || 0)));
+                        origLen = rawLen * Math.cos(degP * Math.PI / 180);
+                    }
+                    const mpCount = resolveMidPostCount(pd.midPosts, origLen, pd.midPostCount, pd.leftPost, pd.rightPost, pW);
+                    sheetPosts = (lp + rp + mpCount) * gQty;
+                }
+            }
+            totalExportedPosts += sheetPosts;
+        });
+        const totalConcreteScrews = totalExportedPosts * 4;
+        const partsList = [];
+        if (totalConcreteScrews > 0) {
+            partsList.push({
+                quantity: totalConcreteScrews,
+                description: '1/2" DIA x 5" DEWALT CONCRETE SCREW',
+                finish: '',
+                specialInstruction: ''
+            });
+        }
+        (balconyWizardState.customParts || []).forEach(p => partsList.push(p));
+
         if (window.XLSX) {
             const partsWb = XLSX.utils.book_new();
             const partsWsData = [
@@ -8461,14 +8508,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 ["", "Quantity", "Sage #", "Description", "Finish", "Special order instructions"] // Row 2
             ];
             partsList.forEach(p => {
-                partsWsData.push(["", p.quantity, "", p.description, p.finish, p.specialInstruction]);
+                partsWsData.push(["", p.quantity, "", p.description, p.finish || "", p.specialInstruction || ""]);
             });
             const partsWs = XLSX.utils.aoa_to_sheet(partsWsData);
             partsWs['!cols'] = [
                 { wch: 3 },   // A
                 { wch: 10 },  // B (Quantity)
                 { wch: 10 },  // C (Sage #)
-                { wch: 35 },  // D (Description)
+                { wch: 40 },  // D (Description)
                 { wch: 25 },  // E (Finish)
                 { wch: 35 }   // F (Special order instructions)
             ];
