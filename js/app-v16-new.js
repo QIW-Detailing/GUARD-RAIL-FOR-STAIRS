@@ -7739,6 +7739,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const cityState = document.getElementById('exp-cityState').value.trim() || 'HOUSTON, TX';
             const drawnBy = document.getElementById('exp-drawnBy').value.trim() || 'ENG';
             const checkedBy = document.getElementById('exp-checkedBy').value.trim() || 'QIW';
+            // Capture Description & Drawing Log BEFORE updateJobMeta (which calls applyExportMeta and would otherwise reset them to the old package values!)
+            const descriptionVal = document.getElementById('exp-description') ? document.getElementById('exp-description').value.trim() : '';
+            const drawingLogVal = document.getElementById('exp-drawingLog') ? document.getElementById('exp-drawingLog').value.trim() : '';
             
             let finishText = finishSelect === 'custom' ? customFinish : (finishSelect === 'primer' ? 'Primer' : 'Raw');
             if (!finishText) finishText = 'Raw';
@@ -7752,19 +7755,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     await _store.updateJobMeta(_job.id, { jobNo, jobName, gc, address, cityState, drawnBy, checkedBy });
                 }
                 if (_job && _pkg) {
-                    const descEl = document.getElementById('exp-description');
-                    const logEl = document.getElementById('exp-drawingLog');
                     await _store.updatePackageMeta(_job.id, _pkg.id, {
                         fabNo,
                         revision,
                         finish: finishSelect,
                         customFinish,
                         needFBOM,
-                        description: descEl ? descEl.value.trim() : _pkg.description,
-                        drawingLog: logEl ? logEl.value.trim() : _pkg.drawingLog
+                        description: descriptionVal || _pkg.description || 'GUARDRAIL DETAILS',
+                        drawingLog: drawingLogVal || _pkg.drawingLog || 'FOR FABRICATION'
                     });
                 }
             }
+            // Ensure DOM inputs reflect the saved values immediately before generating PDF / refreshing preview
+            const descElPost = document.getElementById('exp-description');
+            if (descElPost && descriptionVal) descElPost.value = descriptionVal;
+            const logElPost = document.getElementById('exp-drawingLog');
+            if (logElPost && drawingLogVal) logElPost.value = drawingLogVal;
             
             // Hide modal
             const modal = document.getElementById('export-modal');
@@ -7774,6 +7780,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 await generateBalconyZipBatch(fabNo, jobNo, revision, finishText, needFBOM, jobName, gc, address, cityState, drawnBy, checkedBy);
             } else {
                 await generateBlueprintPDF(drawingNo, fabNo, jobNo, mainMark, revision, finishText, needFBOM, jobName, gc, address, cityState, drawnBy, checkedBy, false, false, 1, 'main', false, currentModel);
+            }
+            if (typeof pdfPreviewModeActive !== 'undefined' && pdfPreviewModeActive && typeof updatePdfPreview === 'function') {
+                updatePdfPreview();
             }
         });
     }
