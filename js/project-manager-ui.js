@@ -51,6 +51,58 @@
         return String(s || 'project').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'project';
     }
 
+    // Tiny dedicated IndexedDB store for persisting the user's selected PC FileSystemDirectoryHandle
+    const PC_HANDLE_DB_NAME = 'qiw_guard_rail_pc_folder_db';
+    const PC_HANDLE_STORE = 'handles';
+    const PC_HANDLE_KEY = 'saveDir';
+
+    function openPcHandleDB() {
+        return new Promise((resolve, reject) => {
+            if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
+            const req = indexedDB.open(PC_HANDLE_DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(PC_HANDLE_STORE)) {
+                    db.createObjectStore(PC_HANDLE_STORE);
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+
+    async function loadSavedPcDirHandle() {
+        try {
+            const db = await openPcHandleDB();
+            return await new Promise((resolve) => {
+                const tx = db.transaction(PC_HANDLE_STORE, 'readonly');
+                const req = tx.objectStore(PC_HANDLE_STORE).get(PC_HANDLE_KEY);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
+            });
+        } catch {
+            return null;
+        }
+    }
+
+    async function savePcDirHandle(handle) {
+        try {
+            const db = await openPcHandleDB();
+            return await new Promise((resolve) => {
+                const tx = db.transaction(PC_HANDLE_STORE, 'readwrite');
+                if (handle) {
+                    tx.objectStore(PC_HANDLE_STORE).put(handle, PC_HANDLE_KEY);
+                } else {
+                    tx.objectStore(PC_HANDLE_STORE).delete(PC_HANDLE_KEY);
+                }
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            });
+        } catch {
+            return false;
+        }
+    }
+
     class ProjectManagerUI {
         constructor(storeApi) {
             this.storeApi = storeApi;
@@ -58,16 +110,31 @@
             this.selectedJobIdInModal = null;
             this.searchTerm = '';
             this.toastTimer = null;
+            this.pcDirHandle = null;
+            this.pcFolderName = null;
+            this.savedPcDirHandle = null;
+            this.userDeclinedPcSaveOnClose = false;
+            this.startupPromptShown = false;
+            this.pcWriteTimer = null;
         }
 
         mount() {
             this.renderTopbarShell();
             this.ensureModals();
             this.bindGlobalShortcuts();
+            this.bindBeforeUnloadGuard();
 
             const structuralModalEvents = new Set(['jobCreated', 'jobDeleted', 'packageCreated', 'packageDeleted', 'imported']);
+            const pcSyncEvents = new Set(['saved', 'jobUpdated', 'packageUpdated', 'snapshotCreated', 'imported']);
             this.store.subscribe((evt) => {
                 this.renderTopbar();
+                if (evt === 'init' && !this.startupPromptShown) {
+                    this.startupPromptShown = true;
+                    setTimeout(() => this.openStartupFolderPrompt(), 250);
+                }
+                if (pcSyncEvents.has(evt) && this.pcDirHandle) {
+                    this.schedulePcFolderWrite();
+                }
                 const mgrModal = document.getElementById('rb2-manager-modal');
                 if (mgrModal && !mgrModal.classList.contains('hidden')) {
                     if (structuralModalEvents.has(evt)) {
@@ -86,6 +153,10 @@
             });
 
             this.renderTopbar();
+            if (this.store.initialized && !this.startupPromptShown) {
+                this.startupPromptShown = true;
+                setTimeout(() => this.openStartupFolderPrompt(), 250);
+            }
         }
 
         showToast(msg, isError = false) {
@@ -142,6 +213,14 @@
                             <span class="dot-sm"></span>
                             <span id="rb2-save-status-text">Saved</span>
                         </button>
+                        <button type="button" class="rb2-cloud-pill" id="rb2-pcfolder-btn" title="Select or manage PC save folder for this job">
+                            <i data-lucide="folder" style="width:14px;height:14px;"></i>
+                            <span id="rb2-pcfolder-status-text" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Save Folder</span>
+                        </button>
+                        <button type="button" class="rb2-pill-btn" id="rb2-exit-save-btn" title="Save &amp; Exit — ask whether to save job to your PC before closing">
+                            <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+                            <span>Exit</span>
+                        </button>
                         <button type="button" class="rb2-pill-btn" id="rb2-open-revisions-btn" title="Manage Revision Snapshots for active package">
                             <i data-lucide="history" style="width:14px;height:14px;"></i>
                             <span>Revisions</span>
@@ -159,8 +238,16 @@
             document.getElementById('rb2-quick-add-pkg-btn').addEventListener('click', () => this.openQuickAddPackageModal());
             document.getElementById('rb2-save-now-btn').addEventListener('click', async () => {
                 const ok = await this.store.saveCurrentPackage({ silent: false });
-                if (ok) this.showToast('Saved locally' + (this.store.cloud.isEnabled() ? ' & queued cloud sync' : ''));
+                if (ok) {
+                    if (this.pcDirHandle) {
+                        const wrote = await this.writeActiveJobToPcFolder({ silent: false });
+                        if (wrote) return;
+                    }
+                    this.showToast('Saved locally' + (this.store.cloud.isEnabled() ? ' & queued cloud sync' : ''));
+                }
             });
+            document.getElementById('rb2-pcfolder-btn').addEventListener('click', () => this.openStartupFolderPrompt(true));
+            document.getElementById('rb2-exit-save-btn').addEventListener('click', () => this.handleExplicitExitRequest());
             document.getElementById('rb2-open-revisions-btn').addEventListener('click', () => this.openRevisionsModal());
             document.getElementById('rb2-open-cloud-btn').addEventListener('click', () => this.openCloudModal());
 
@@ -231,6 +318,16 @@
                 cloudText.textContent = enabled
                     ? `Cloud: ${this.store.cloud.config.workspaceId || 'Synced'}`
                     : 'Cloud: Local';
+            }
+
+            const pcBtn = document.getElementById('rb2-pcfolder-btn');
+            const pcText = document.getElementById('rb2-pcfolder-status-text');
+            if (pcBtn && pcText) {
+                const linked = !!this.pcDirHandle;
+                pcBtn.classList.toggle('connected', linked);
+                pcText.textContent = linked
+                    ? `Folder: ${this.pcFolderName || this.pcDirHandle.name || 'Linked'}`
+                    : 'Save Folder';
             }
         }
 
@@ -316,6 +413,34 @@
                         <div style="padding:20px 22px; overflow-y:auto;" id="rb2-cloud-body"></div>
                     </div>
                 </div>
+
+                <!-- Startup / Manage PC Save Folder Modal -->
+                <div id="rb2-pcfolder-startup-modal" class="rb2-modal-overlay hidden" style="z-index: 12000;">
+                    <div class="rb2-modal-shell compact" style="max-width: 500px;">
+                        <div class="rb2-modal-header">
+                            <div class="rb2-modal-title">
+                                <i data-lucide="folder-open" style="width:18px;height:18px;color:#00d2ff;"></i>
+                                <span id="rb2-pcfolder-modal-title">Select Save Folder on Your PC</span>
+                            </div>
+                            <button type="button" class="rb2-modal-close" id="rb2-close-pcfolder-startup" title="Close">&times;</button>
+                        </div>
+                        <div style="padding:20px 22px; overflow-y:auto;" id="rb2-pcfolder-startup-body"></div>
+                    </div>
+                </div>
+
+                <!-- Close / Exit Save Confirmation Modal -->
+                <div id="rb2-close-save-modal" class="rb2-modal-overlay hidden" style="z-index: 12100;">
+                    <div class="rb2-modal-shell compact" style="max-width: 480px;">
+                        <div class="rb2-modal-header">
+                            <div class="rb2-modal-title">
+                                <i data-lucide="save" style="width:18px;height:18px;color:#f59e0b;"></i>
+                                <span>Save This Job Before Closing?</span>
+                            </div>
+                            <button type="button" class="rb2-modal-close" id="rb2-close-exit-modal" title="Cancel">&times;</button>
+                        </div>
+                        <div style="padding:20px 22px; overflow-y:auto;" id="rb2-close-save-body"></div>
+                    </div>
+                </div>
             `;
             document.body.appendChild(root);
 
@@ -328,6 +453,12 @@
             });
             document.getElementById('rb2-close-revisions').addEventListener('click', () => {
                 document.getElementById('rb2-revisions-modal').classList.add('hidden');
+            });
+            document.getElementById('rb2-close-pcfolder-startup').addEventListener('click', () => {
+                document.getElementById('rb2-pcfolder-startup-modal').classList.add('hidden');
+            });
+            document.getElementById('rb2-close-exit-modal').addEventListener('click', () => {
+                document.getElementById('rb2-close-save-modal').classList.add('hidden');
             });
             document.getElementById('rb2-close-cloud').addEventListener('click', () => {
                 document.getElementById('rb2-cloud-modal').classList.add('hidden');
@@ -1070,6 +1201,317 @@
             }
 
             if (global.lucide) global.lucide.createIcons();
+        }
+
+        // ============================================================
+        // PC FOLDER AUTO-SAVE + STARTUP PICKER + CLOSE SAVE PROMPT
+        // ============================================================
+
+        bindBeforeUnloadGuard() {
+            window.addEventListener('beforeunload', (e) => {
+                // If the user already selected a PC save folder, or explicitly answered "No" to saving on PC, allow silent close
+                if (this.pcDirHandle || this.userDeclinedPcSaveOnClose) {
+                    return;
+                }
+                // Keep browser IndexedDB up to date right away
+                try {
+                    this.store.saveCurrentPackage({ silent: true, skipCloud: true });
+                } catch {}
+                // Trigger browser leave-site prompt AND show our "Do you want to save this job?" modal if they stay
+                e.preventDefault();
+                e.returnValue = '';
+                setTimeout(() => {
+                    this.openCloseSaveModal();
+                }, 60);
+            });
+        }
+
+        getActiveJobFilename() {
+            const job = this.store.getActiveJob();
+            const jNo = sanitizeFilename(job ? (job.jobNo || 'JOB') : 'JOB');
+            const jName = sanitizeFilename(job ? (job.jobName || 'GuardRail') : 'GuardRail');
+            return `${jNo}_${jName}.qiwproj.json`;
+        }
+
+        schedulePcFolderWrite() {
+            if (!this.pcDirHandle) return;
+            clearTimeout(this.pcWriteTimer);
+            this.pcWriteTimer = setTimeout(() => {
+                this.writeActiveJobToPcFolder({ silent: true });
+            }, 400);
+        }
+
+        async writeActiveJobToPcFolder(opts = {}) {
+            if (!this.pcDirHandle) return false;
+            try {
+                const job = this.store.getActiveJob();
+                if (!job) return false;
+                if (typeof this.pcDirHandle.queryPermission === 'function') {
+                    const perm = await this.pcDirHandle.queryPermission({ mode: 'readwrite' });
+                    if (perm !== 'granted') {
+                        if (!opts.silent && typeof this.pcDirHandle.requestPermission === 'function') {
+                            const req = await this.pcDirHandle.requestPermission({ mode: 'readwrite' });
+                            if (req !== 'granted') return false;
+                        } else {
+                            return false;
+                        }
+                    }
+                }
+                const payload = await this.store.exportJobToJSON(job.id);
+                if (!payload) return false;
+                const fileName = this.getActiveJobFilename();
+                const fileHandle = await this.pcDirHandle.getFileHandle(fileName, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(JSON.stringify(payload, null, 2));
+                await writable.close();
+                if (!opts.silent) {
+                    this.showToast(`Saved "${fileName}" to PC folder "${this.pcFolderName || this.pcDirHandle.name}"`);
+                }
+                return true;
+            } catch (err) {
+                console.warn('[PC Folder Save] Failed to write file:', err);
+                if (!opts.silent) {
+                    this.showToast(`Could not write to PC folder: ${err.message || err}`, true);
+                }
+                return false;
+            }
+        }
+
+        async pickPcSaveFolderAndSave() {
+            // Primary path: Chrome/Edge File System Access API (pick a folder on PC / shared drive)
+            if (typeof window.showDirectoryPicker === 'function') {
+                try {
+                    const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                    if (!dirHandle) return { ok: false, cancelled: true };
+                    this.pcDirHandle = dirHandle;
+                    this.pcFolderName = dirHandle.name || 'Selected Folder';
+                    this.savedPcDirHandle = dirHandle;
+                    this.userDeclinedPcSaveOnClose = false;
+                    await savePcDirHandle(dirHandle);
+                    this.renderTopbar();
+                    const wrote = await this.writeActiveJobToPcFolder({ silent: false });
+                    return { ok: wrote, folderName: this.pcFolderName };
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        return { ok: false, cancelled: true };
+                    }
+                    console.warn('[PC Folder Save] showDirectoryPicker failed, trying Save File dialog:', err);
+                }
+            }
+            // Fallback 1: showSaveFilePicker (pick any location + filename on PC)
+            const job = this.store.getActiveJob();
+            if (!job) return { ok: false };
+            const payload = await this.store.exportJobToJSON(job.id);
+            const fileName = this.getActiveJobFilename();
+            if (typeof window.showSaveFilePicker === 'function') {
+                try {
+                    const fileHandle = await window.showSaveFilePicker({
+                        suggestedName: fileName,
+                        types: [{ description: 'QIW Guard Rail Project (.qiwproj.json)', accept: { 'application/json': ['.qiwproj.json', '.json'] } }]
+                    });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(JSON.stringify(payload, null, 2));
+                    await writable.close();
+                    this.userDeclinedPcSaveOnClose = true;
+                    this.showToast(`Saved "${fileHandle.name || fileName}" to your PC!`);
+                    return { ok: true, folderName: fileHandle.name || fileName };
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        return { ok: false, cancelled: true };
+                    }
+                }
+            }
+            // Fallback 2: Standard browser download to Downloads folder
+            downloadJSONFile(fileName, payload);
+            this.userDeclinedPcSaveOnClose = true;
+            this.showToast(`Downloaded "${fileName}" to your PC!`);
+            return { ok: true, folderName: fileName };
+        }
+
+        async openStartupFolderPrompt(isManualOpen = false) {
+            const modal = document.getElementById('rb2-pcfolder-startup-modal');
+            const titleEl = document.getElementById('rb2-pcfolder-modal-title');
+            const body = document.getElementById('rb2-pcfolder-startup-body');
+            if (!modal || !body) return;
+
+            if (!this.savedPcDirHandle) {
+                this.savedPcDirHandle = await loadSavedPcDirHandle();
+            }
+            const job = this.store.getActiveJob();
+            const fileNamePreview = this.getActiveJobFilename();
+            const isLinked = !!this.pcDirHandle;
+
+            if (titleEl) {
+                titleEl.textContent = isLinked
+                    ? `PC Save Folder: ${this.pcFolderName || this.pcDirHandle.name}`
+                    : 'Select Save Folder on Your PC';
+            }
+
+            if (isLinked) {
+                body.innerHTML = `
+                    <div style="display:flex; flex-direction:column; gap:14px;">
+                        <div style="padding:12px 14px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.35); border-radius:8px; color:#a7f3d0; font-size:13px;">
+                            <div style="font-weight:700; margin-bottom:4px;">Connected Folder: ${esc(this.pcFolderName || this.pcDirHandle.name)}</div>
+                            <div style="font-size:12px; color:#cbd5e1;">Your active job automatically saves as <code>${esc(fileNamePreview)}</code> inside this folder (and in browser storage).</div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="rb2-btn-sm primary" id="rb2-pc-save-now" style="flex:1; padding:10px 12px;">
+                                <i data-lucide="save" style="width:14px;height:14px;"></i> Save Now to Folder
+                            </button>
+                            <button type="button" class="rb2-btn-sm" id="rb2-pc-change-folder" style="flex:1; padding:10px 12px;">
+                                <i data-lucide="folder-open" style="width:14px;height:14px;"></i> Change Folder
+                            </button>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+                            <button type="button" class="rb2-btn-sm danger" id="rb2-pc-disconnect-folder">Disconnect Folder</button>
+                            <button type="button" class="rb2-btn-sm" id="rb2-pc-done-btn">Done</button>
+                        </div>
+                    </div>
+                `;
+                modal.classList.remove('hidden');
+                if (global.lucide) global.lucide.createIcons();
+
+                document.getElementById('rb2-pc-save-now').addEventListener('click', async () => {
+                    await this.writeActiveJobToPcFolder({ silent: false });
+                });
+                document.getElementById('rb2-pc-change-folder').addEventListener('click', async () => {
+                    const res = await this.pickPcSaveFolderAndSave();
+                    if (res && res.ok) {
+                        modal.classList.add('hidden');
+                    }
+                });
+                document.getElementById('rb2-pc-disconnect-folder').addEventListener('click', async () => {
+                    this.pcDirHandle = null;
+                    this.pcFolderName = null;
+                    this.savedPcDirHandle = null;
+                    await savePcDirHandle(null);
+                    this.renderTopbar();
+                    modal.classList.add('hidden');
+                    this.showToast('Disconnected PC folder. Saving in browser storage.');
+                });
+                document.getElementById('rb2-pc-done-btn').addEventListener('click', () => {
+                    modal.classList.add('hidden');
+                });
+                return;
+            }
+
+            const hasPrev = !!(this.savedPcDirHandle && this.savedPcDirHandle.name);
+            body.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                    <p style="margin:0; font-size:13px; color:#cbd5e1; line-height:1.5;">
+                        Choose a folder on your PC (or shared network drive) where you want to save and share this job.
+                        Your work will automatically save as <code>${esc(fileNamePreview)}</code> inside that folder.
+                    </p>
+                    ${hasPrev ? `
+                        <button type="button" class="rb2-btn-sm primary" id="rb2-startup-reconnect-btn" style="width:100%; padding:11px 14px; font-size:13px; justify-content:center; background:rgba(16,185,129,0.2); border-color:rgba(16,185,129,0.5); color:#6ee7b7;">
+                            <i data-lucide="folder-check" style="width:15px;height:15px;"></i> Reconnect Previous Folder: "${esc(this.savedPcDirHandle.name)}"
+                        </button>
+                    ` : ''}
+                    <button type="button" class="rb2-btn-sm primary" id="rb2-startup-pick-btn" style="width:100%; padding:11px 14px; font-size:13px; justify-content:center;">
+                        <i data-lucide="folder-open" style="width:15px;height:15px;"></i> Select Folder on PC
+                    </button>
+                    <button type="button" class="rb2-btn-sm" id="rb2-startup-skip-btn" style="width:100%; padding:9px 14px; justify-content:center;">
+                        ${isManualOpen ? 'Keep Browser Save Only (For Now)' : 'Skip for Now (Save in Browser)'}
+                    </button>
+                    <div style="font-size:11px; color:#8c9ba5; line-height:1.4;">
+                        If you skip now, we will ask whether you want to save this job to your PC when you close the site.
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+            if (global.lucide) global.lucide.createIcons();
+
+            const reconBtn = document.getElementById('rb2-startup-reconnect-btn');
+            if (reconBtn && this.savedPcDirHandle) {
+                reconBtn.addEventListener('click', async () => {
+                    try {
+                        let perm = 'granted';
+                        if (typeof this.savedPcDirHandle.requestPermission === 'function') {
+                            perm = await this.savedPcDirHandle.requestPermission({ mode: 'readwrite' });
+                        }
+                        if (perm === 'granted') {
+                            this.pcDirHandle = this.savedPcDirHandle;
+                            this.pcFolderName = this.savedPcDirHandle.name || 'Saved Folder';
+                            this.userDeclinedPcSaveOnClose = false;
+                            this.renderTopbar();
+                            await this.writeActiveJobToPcFolder({ silent: false });
+                            modal.classList.add('hidden');
+                        } else {
+                            this.showToast('Folder permission was not granted. Please pick a folder.', true);
+                        }
+                    } catch (err) {
+                        this.showToast('Could not reconnect previous folder. Please select a folder again.', true);
+                    }
+                });
+            }
+
+            document.getElementById('rb2-startup-pick-btn').addEventListener('click', async () => {
+                const res = await this.pickPcSaveFolderAndSave();
+                if (res && res.ok) {
+                    modal.classList.add('hidden');
+                }
+            });
+
+            document.getElementById('rb2-startup-skip-btn').addEventListener('click', () => {
+                modal.classList.add('hidden');
+            });
+        }
+
+        async handleExplicitExitRequest() {
+            if (this.pcDirHandle) {
+                await this.store.saveCurrentPackage({ silent: true });
+                await this.writeActiveJobToPcFolder({ silent: false });
+                this.showToast(`All changes saved to "${this.pcFolderName}". You can safely close this tab.`);
+                return;
+            }
+            this.openCloseSaveModal();
+        }
+
+        openCloseSaveModal() {
+            const modal = document.getElementById('rb2-close-save-modal');
+            const body = document.getElementById('rb2-close-save-body');
+            if (!modal || !body) return;
+
+            const job = this.store.getActiveJob();
+            const jobLabel = job ? `${job.jobNo || 'JOB'} — ${job.jobName || 'Untitled Job'}` : 'Current Job';
+            const fileNamePreview = this.getActiveJobFilename();
+
+            body.innerHTML = `
+                <div style="display:flex; flex-direction:column; gap:14px;">
+                    <div style="font-size:14px; font-weight:700; color:#f8fafc;">
+                        Do you want to save this job to your PC?
+                    </div>
+                    <p style="margin:0; font-size:13px; color:#cbd5e1; line-height:1.5;">
+                        Active Job: <strong style="color:#7dd3fc;">${esc(jobLabel)}</strong><br>
+                        You haven't selected a PC folder yet. Select <strong>Yes</strong> to choose the folder/location on your PC to save <code>${esc(fileNamePreview)}</code>, or <strong>No</strong> to keep saving in this browser as usual.
+                    </p>
+                    <div style="display:flex; gap:10px; margin-top:4px;">
+                        <button type="button" class="rb2-btn-sm primary" id="rb2-close-yes-btn" style="flex:1; padding:11px 14px; font-size:13px; justify-content:center;">
+                            <i data-lucide="folder-down" style="width:15px;height:15px;"></i> Yes — Choose Location
+                        </button>
+                        <button type="button" class="rb2-btn-sm" id="rb2-close-no-btn" style="flex:1; padding:11px 14px; font-size:13px; justify-content:center;">
+                            <i data-lucide="check" style="width:15px;height:15px;"></i> No — Browser Save Only
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+            if (global.lucide) global.lucide.createIcons();
+
+            document.getElementById('rb2-close-yes-btn').addEventListener('click', async () => {
+                const res = await this.pickPcSaveFolderAndSave();
+                if (res && res.ok) {
+                    modal.classList.add('hidden');
+                    this.showToast(`Job saved to "${res.folderName}"! You can now safely close this tab.`);
+                }
+            });
+
+            document.getElementById('rb2-close-no-btn').addEventListener('click', async () => {
+                await this.store.saveCurrentPackage({ silent: false });
+                this.userDeclinedPcSaveOnClose = true;
+                modal.classList.add('hidden');
+                this.showToast('Saved in browser storage (as usual). You can now close this tab.');
+            });
         }
     }
 

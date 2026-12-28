@@ -32,8 +32,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 8px 16px;
+    gap: 8px;
+    padding: 8px 12px;
     background: linear-gradient(180deg, #1b2028 0%, #151920 100%);
     border-bottom: 1px solid var(--border-color);
     min-height: 48px;
@@ -44,7 +44,7 @@
 .rb2-topbar-left {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 7px;
     min-width: 0;
     flex: 1;
 }
@@ -52,15 +52,15 @@
 .rb2-topbar-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-shrink: 0;
 }
 
 .rb2-pill-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 11px;
+    gap: 5px;
+    padding: 5px 9px;
     border-radius: 7px;
     font-size: 0.78rem;
     font-weight: 600;
@@ -100,13 +100,13 @@
 .rb2-job-crumb {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 10px;
+    gap: 6px;
+    padding: 5px 9px;
     border-radius: 7px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     cursor: pointer;
-    max-width: 260px;
+    max-width: 190px;
     transition: border-color 0.18s ease;
 }
 
